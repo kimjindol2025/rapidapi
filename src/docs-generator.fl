@@ -1,0 +1,104 @@
+;; OpenAPI 3.0 문서 자동 생성
+
+(use io)
+(use json)
+(use data)
+
+(defn build-openapi-spec [apis]
+  "OpenAPI 3.0 스펙 생성"
+  {:openapi "3.0.0"
+   :info {:title "API Hub"
+          :version "1.0.0"
+          :description "우리 서버 API 마켓플레이스"}
+   :servers [{:url "https://api.dclub.kr"
+              :description "Production"}]
+   :paths (build-paths apis)
+   :components (build-components apis)})
+
+(defn build-paths [apis]
+  "경로 객체 생성"
+  (reduce
+    (fn [paths api]
+      (let [[endpoints (get api :endpoints [])]]
+        (reduce
+          (fn [p endpoint]
+            (let [[path (get endpoint :path)]
+                  [methods (get endpoint :methods [])]]
+              (merge p
+                {path (build-endpoint-obj endpoint)})))
+          paths
+          endpoints)))
+    {}
+    apis))
+
+(defn build-endpoint-obj [endpoint]
+  "엔드포인트 객체 생성"
+  (let [[methods (get endpoint :methods [])]
+        [params (get endpoint :params {})]
+        [summary (get endpoint :summary "")]]
+    (reduce
+      (fn [obj method]
+        (let [[method-lower (lower-case method)]]
+          (merge obj
+            {method-lower
+             {:summary summary
+              :parameters (build-parameters method params)
+              :responses {:200 {:description "Success"}}}})))
+      {}
+      methods)))
+
+(defn build-parameters [method params]
+  "파라미터 목록 생성"
+  (let [[method-params (get params method [])]]
+    (map
+      (fn [param]
+        {:name (get param :name)
+         :in "query"
+         :required (not (get-or param :optional false))
+         :schema {:type (get param :type "string")}})
+      method-params)))
+
+(defn build-components [apis]
+  "컴포넌트 객체 (타입 등) 생성"
+  {:schemas {}})
+
+(defn generate-sdk-typescript [api]
+  "TypeScript SDK 생성"
+  (let [[id (get api :id)]
+        [name (get api :name)]
+        [base-url (get api :baseUrl)]]
+    (str
+      ";; TypeScript SDK for " name "\n"
+      "export class " (format-sdk-class-name id) " {\n"
+      "  private baseUrl = '" base-url "';\n"
+      "  constructor(private apiKey?: string) {}\n"
+      "}\n")))
+
+(defn format-sdk-class-name [api-id]
+  "API ID를 TypeScript 클래스명으로 변환"
+  (->> api-id
+       (split "-")
+       (map capitalize)
+       (join "")))
+
+(defn generate-curl-example [api endpoint]
+  "cURL 예제 생성"
+  (let [[base-url (get api :baseUrl)]
+        [path (get endpoint :path)]
+        [methods (get endpoint :methods [])]
+        [first-method (first-or methods "GET")]]
+    (str "curl -X " first-method " "
+         "'" base-url path "' \\\n"
+         "  -H 'X-API-Key: YOUR_API_KEY'")))
+
+(defn print-openapi-spec [spec]
+  "OpenAPI 스펙 출력"
+  (println (json-stringify spec 2)))
+
+(defn export-openapi-json [apis output-path]
+  "OpenAPI JSON 파일 내보내기"
+  (let [[spec (build-openapi-spec apis)]
+        [json-str (json-stringify spec 2)]]
+    (do
+      (fs-write-file output-path json-str)
+      (println (str "✅ OpenAPI spec exported to " output-path)))))

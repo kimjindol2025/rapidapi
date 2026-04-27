@@ -1,0 +1,14 @@
+{
+  "name": "rapidapi-proxy",
+  "version": "1.0.0",
+  "description": "RapidAPI 서버 프록시 & 캐시 관리",
+  "main": "bootstrap.js",
+  "scripts": {
+    "dev": "node bootstrap.js serve --port 3001",
+    "test": "node bootstrap.js ci tests/",
+    "build": "node bootstrap.js compile src/main.fl dist/main.js"
+  },
+  "keywords": ["rapidapi", "proxy", "cache"],
+  "author": "Kim Claude",
+  "license": "MIT"
+}

@@ -1,0 +1,143 @@
+;; API Hub 메인 서버
+
+(use io)
+(use json)
+(use data)
+
+;; 모듈 로드
+(load "discovery.fl")
+(load "health-check.fl")
+(load "docs-generator.fl")
+
+(defn get-root []
+  "루트 페이지 - API 허브 정보"
+  {:status 200
+   :content-type "application/json"
+   :body (json-stringify
+     {:name "API Hub"
+      :version "1.0.0"
+      :description "우리 서버 API 마켓플레이스"
+      :endpoints ["/apis" "/health" "/docs" "/search"]})})
+
+(defn get-all-apis []
+  "모든 API 반환"
+  (let [[apis (load-api-catalog "data/apis.json")]]
+    {:status 200
+     :content-type "application/json"
+     :body (json-stringify
+       {:total (length apis)
+        :apis apis})}))
+
+(defn get-api-detail [api-id]
+  "API 상세 정보"
+  (let [[apis (load-api-catalog "data/apis.json")]
+        [api (get-api-by-id apis api-id)]]
+    (if api
+      {:status 200
+       :content-type "application/json"
+       :body (json-stringify api)}
+      {:status 404
+       :content-type "application/json"
+       :body (json-stringify {:error "API not found"})})))
+
+(defn health-check-all []
+  "전체 API 헬스 체크"
+  (let [[apis (load-api-catalog "data/apis.json")]
+        [health-records (check-all-apis apis)]]
+    {:status 200
+     :content-type "application/json"
+     :body (json-stringify
+       {:timestamp (now-ms)
+        :records health-records})}))
+
+(defn get-openapi-spec []
+  "OpenAPI 3.0 스펙"
+  (let [[apis (load-api-catalog "data/apis.json")]
+        [spec (build-openapi-spec apis)]]
+    {:status 200
+     :content-type "application/json"
+     :body (json-stringify spec)}))
+
+(defn search-apis-endpoint [query]
+  "API 검색"
+  (let [[apis (load-api-catalog "data/apis.json")]
+        [results (search-apis apis query)]]
+    {:status 200
+     :content-type "application/json"
+     :body (json-stringify
+       {:query query
+        :total (length results)
+        :results results})}))
+
+(defn get-apis-by-category-endpoint [category]
+  "카테고리별 API"
+  (let [[apis (load-api-catalog "data/apis.json")]
+        [results (get-apis-by-category apis category)]]
+    {:status 200
+     :content-type "application/json"
+     :body (json-stringify
+       {:category category
+        :total (length results)
+        :apis results})}))
+
+(defn route-handler [method path query-params]
+  "라우팅 핸들러"
+  (cond
+    ;; 루트
+    [(and (= method "GET") (= path "/"))
+     (get-root)]
+
+    ;; API 목록
+    [(and (= method "GET") (= path "/apis"))
+     (get-all-apis)]
+
+    ;; API 상세 (regex: /apis/:id)
+    [(and (= method "GET") (str-starts-with path "/apis/"))
+     (let [[api-id (str-slice path 6)]]
+       (get-api-detail api-id))]
+
+    ;; 헬스 체크
+    [(and (= method "GET") (= path "/health"))
+     (health-check-all)]
+
+    ;; OpenAPI 스펙
+    [(and (= method "GET") (= path "/docs"))
+     (get-openapi-spec)]
+
+    ;; 검색
+    [(and (= method "GET") (str-starts-with path "/search?"))
+     (let [[query (get-or query-params :q "")]]
+       (search-apis-endpoint query))]
+
+    ;; 카테고리
+    [(and (= method "GET") (str-starts-with path "/category/"))
+     (let [[category (str-slice path 10)]]
+       (get-apis-by-category-endpoint category))]
+
+    ;; 404
+    [true
+     {:status 404
+      :content-type "application/json"
+      :body (json-stringify {:error "Not found"})}]))
+
+(defn main []
+  "메인 서버 시작"
+  (do
+    (println "=== API Hub Server ===")
+    (println "Loading APIs...")
+    (let [[apis (load-api-catalog "data/apis.json")]]
+      (println (str "Loaded " (length apis) " APIs")))
+    (println "")
+    (println "Routes:")
+    (println "  GET  /              - Hub 정보")
+    (println "  GET  /apis          - 모든 API")
+    (println "  GET  /apis/:id      - API 상세")
+    (println "  GET  /health        - 헬스 체크")
+    (println "  GET  /docs          - OpenAPI 스펙")
+    (println "  GET  /search?q=...  - API 검색")
+    (println "  GET  /category/:cat - 카테고리")
+    (println "")
+    (println "Listening on http://localhost:3001")))
+
+;; 서버 시작
+(main)

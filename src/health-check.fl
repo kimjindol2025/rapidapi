@@ -1,0 +1,97 @@
+;; API 헬스 모니터링
+
+(use io)
+(use json)
+(use data)
+
+(defn check-api-health [base-url]
+  "API 헬스 체크 (HEAD 또는 GET /health)"
+  (let [[start-time (now-ms)]
+        [result (fl-try
+          (let [[res (http-get (str base-url "/health")
+                      :timeout 5000)]]
+            {:status (get res :status 200)
+             :time (- (now-ms) start-time)
+             :healthy true})
+          (catch err
+            {:status 503
+             :time (- (now-ms) start-time)
+             :healthy false
+             :error (str err)}))]]
+    result))
+
+(defn check-endpoint [endpoint-url method]
+  "개별 엔드포인트 체크"
+  (let [[start-time (now-ms)]
+        [result (fl-try
+          (let [[res (if (= method "GET")
+                      (http-get endpoint-url :timeout 5000)
+                      (http-head endpoint-url :timeout 5000))]]
+            {:status (get res :status 200)
+             :time (- (now-ms) start-time)
+             :online true})
+          (catch err
+            {:status 503
+             :time (- (now-ms) start-time)
+             :online false
+             :error (str err)}))]]
+    result))
+
+(defn evaluate-health-status [health-data]
+  "상태 평가"
+  (cond
+    [(and (get health-data :healthy)
+          (< (get health-data :time) 1000))
+     "up"]
+    [(and (get health-data :healthy)
+          (>= (get health-data :time) 1000))
+     "slow"]
+    [true
+     "down"]))
+
+(defn create-health-record [api-id base-url timestamp]
+  "헬스 체크 기록 생성"
+  (let [[health (check-api-health base-url)]
+        [status (evaluate-health-status health)]]
+    {:api-id api-id
+     :timestamp timestamp
+     :status status
+     :response-time (get health :time)
+     :healthy (get health :healthy)
+     :error (get-or health :error nil)}))
+
+(defn check-all-apis [apis]
+  "모든 API 헬스 체크"
+  (let [[now (now-ms)]]
+    (map
+      (fn [api]
+        (create-health-record
+          (get api :id)
+          (get api :baseUrl)
+          now))
+      apis)))
+
+(defn print-health-status [record]
+  "헬스 기록 출력"
+  (let [[status (get record :status)]
+        [emoji (cond
+                 [(= status "up") "✅"]
+                 [(= status "slow") "⚠️"]
+                 [true "❌"])]]
+    (println
+      (str
+        emoji " " (get record :api-id) " | "
+        "Status: " status " | "
+        "Response: " (get record :response-time) "ms"))))
+
+(defn print-health-report [records]
+  "헬스 보고서 출력"
+  (do
+    (println "=== API Health Report ===")
+    (let [[total (length records)]
+          [up (length (filter (fn [r] (= (get r :status) "up")) records))]
+          [down (length (filter (fn [r] (= (get r :status) "down")) records))]]
+      (println (str "Total: " total " | Up: " up " | Down: " down)))
+    (println "")
+    (map print-health-status records)
+    (println "")))

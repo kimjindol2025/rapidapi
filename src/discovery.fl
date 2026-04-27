@@ -1,0 +1,89 @@
+;; API 자동 발견 & 메타데이터 추출
+
+(use io)
+(use json)
+(use data)
+
+(defn load-api-catalog [path]
+  "API 카탈로그 로드"
+  (let [[content (fs-read-file path)]
+        [data (json-parse content)]]
+    (get-or data :apis [])))
+
+(defn validate-api [api]
+  "API 메타데이터 검증"
+  (and
+    (string? (get api :id))
+    (string? (get api :name))
+    (string? (get api :baseUrl))
+    (array? (get api :endpoints))))
+
+(defn extract-endpoint-info [endpoint]
+  "엔드포인트 정보 추출"
+  {:path (get endpoint :path)
+   :methods (get endpoint :methods [])
+   :summary (get endpoint :summary "")
+   :params (get endpoint :params {})})
+
+(defn build-api-index [apis]
+  "API 인덱스 생성 (검색용)"
+  (reduce
+    (fn [index api]
+      (let [[id (get api :id)]
+            [endpoints (get api :endpoints [])]
+            [tags (get api :tags [])]
+            [category (get api :category "")]]
+        (merge index
+          {id {:name (get api :name)
+               :description (get api :description)
+               :category category
+               :tags tags
+               :endpoint-count (length endpoints)}})))
+    {}
+    apis))
+
+(defn get-api-by-id [apis id]
+  "ID로 API 찾기"
+  (let [[found (filter (fn [api] (= (get api :id) id)) apis)]]
+    (first-or found nil)))
+
+(defn get-apis-by-category [apis category]
+  "카테고리로 API 필터링"
+  (filter (fn [api] (= (get api :category) category)) apis))
+
+(defn get-apis-by-tag [apis tag]
+  "태그로 API 필터링"
+  (filter
+    (fn [api]
+      (let [[tags (get api :tags [])]]
+        (array-includes tags tag)))
+    apis))
+
+(defn search-apis [apis query]
+  "API 전문 검색 (이름, 설명, 태그)"
+  (let [[q (lower-case query)]]
+    (filter
+      (fn [api]
+        (or
+          (str-includes (lower-case (get api :name)) q)
+          (str-includes (lower-case (get api :description)) q)
+          (some (fn [tag] (str-includes tag q)) (get api :tags []))))
+      apis)))
+
+(defn print-api-summary [api]
+  "API 요약 출력"
+  (println
+    (str
+      "ID: " (get api :id) " | "
+      "Name: " (get api :name) " | "
+      "Category: " (get api :category) " | "
+      "Endpoints: " (length (get api :endpoints [])))))
+
+(defn print-all-apis [apis]
+  "모든 API 목록 출력"
+  (do
+    (println "=== API Catalog ===")
+    (println (str "Total APIs: " (length apis)))
+    (println "")
+    (map print-api-summary apis)
+    (println "")))

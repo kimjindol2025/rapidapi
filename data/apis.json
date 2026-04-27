@@ -1,0 +1,128 @@
+{
+  "apis": [
+    {
+      "id": "blog-api",
+      "name": "블로그 API",
+      "description": "포스트 관리, 댓글, 카테고리",
+      "baseUrl": "https://blog.dclub.kr/api",
+      "version": "1.0.0",
+      "category": "content",
+      "endpoints": [
+        {
+          "path": "/posts",
+          "methods": ["GET", "POST"],
+          "summary": "포스트 목록 조회/생성",
+          "params": {
+            "GET": [
+              {"name": "limit", "type": "number", "default": 20},
+              {"name": "offset", "type": "number", "default": 0},
+              {"name": "category", "type": "string", "optional": true}
+            ],
+            "POST": [
+              {"name": "title", "type": "string"},
+              {"name": "content", "type": "string"},
+              {"name": "category", "type": "string"}
+            ]
+          }
+        },
+        {
+          "path": "/posts/:id",
+          "methods": ["GET", "PUT", "DELETE"],
+          "summary": "포스트 조회/수정/삭제",
+          "params": {
+            "GET": [{"name": "id", "type": "string"}],
+            "PUT": [
+              {"name": "id", "type": "string"},
+              {"name": "title", "type": "string", "optional": true},
+              {"name": "content", "type": "string", "optional": true}
+            ]
+          }
+        }
+      ],
+      "auth": {
+        "type": "header",
+        "key": "X-API-Key",
+        "required": false
+      },
+      "tags": ["blog", "content", "posts"]
+    },
+    {
+      "id": "user-api",
+      "name": "사용자 API",
+      "description": "사용자 관리, 인증",
+      "baseUrl": "https://api.dclub.kr/users",
+      "version": "1.0.0",
+      "category": "user",
+      "endpoints": [
+        {
+          "path": "/profile",
+          "methods": ["GET", "PUT"],
+          "summary": "사용자 프로필 조회/수정",
+          "params": {
+            "GET": [],
+            "PUT": [
+              {"name": "name", "type": "string", "optional": true},
+              {"name": "email", "type": "string", "optional": true},
+              {"name": "avatar", "type": "string", "optional": true}
+            ]
+          }
+        },
+        {
+          "path": "/settings",
+          "methods": ["GET", "PUT"],
+          "summary": "사용자 설정",
+          "params": {
+            "GET": [],
+            "PUT": [
+              {"name": "theme", "type": "string"},
+              {"name": "language", "type": "string"},
+              {"name": "notifications", "type": "boolean"}
+            ]
+          }
+        }
+      ],
+      "auth": {
+        "type": "bearer",
+        "required": true
+      },
+      "tags": ["user", "auth", "profile"]
+    },
+    {
+      "id": "analytics-api",
+      "name": "분석 API",
+      "description": "블로그 조회 통계, 사용자 분석",
+      "baseUrl": "https://analytics.dclub.kr/api",
+      "version": "1.0.0",
+      "category": "analytics",
+      "endpoints": [
+        {
+          "path": "/stats",
+          "methods": ["GET"],
+          "summary": "일간 통계",
+          "params": {
+            "GET": [
+              {"name": "date", "type": "string"},
+              {"name": "type", "type": "string", "default": "daily"}
+            ]
+          }
+        },
+        {
+          "path": "/trending",
+          "methods": ["GET"],
+          "summary": "인기 포스트",
+          "params": {
+            "GET": [
+              {"name": "limit", "type": "number", "default": 10},
+              {"name": "period", "type": "string", "default": "week"}
+            ]
+          }
+        }
+      ],
+      "auth": {
+        "type": "none",
+        "required": false
+      },
+      "tags": ["analytics", "stats", "trending"]
+    }
+  ]
+}

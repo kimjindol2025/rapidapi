@@ -1,0 +1,45 @@
+{
+  "apis": [
+    {
+      "id": "weather",
+      "name": "날씨",
+      "host": "open-weather-map.p.rapidapi.com",
+      "baseUrl": "https://open-weather-map.p.rapidapi.com/data/2.5/weather",
+      "method": "GET",
+      "ttl": 1800,
+      "description": "OpenWeatherMap API"
+    },
+    {
+      "id": "news",
+      "name": "뉴스",
+      "host": "newsapi.p.rapidapi.com",
+      "baseUrl": "https://newsapi.p.rapidapi.com/v1/everything",
+      "method": "GET",
+      "ttl": 3600,
+      "description": "NewsAPI"
+    },
+    {
+      "id": "crypto",
+      "name": "암호화폐",
+      "host": "coingecko.p.rapidapi.com",
+      "baseUrl": "https://api.coingecko.com/api/v3",
+      "method": "GET",
+      "ttl": 600,
+      "description": "CoinGecko API"
+    }
+  ],
+  "cache": {
+    "backend": "sqlite",
+    "path": "data/cache.db",
+    "maxSize": 104857600
+  },
+  "rateLimit": {
+    "enabled": true,
+    "perMinute": 60,
+    "perHour": 1000
+  },
+  "monitoring": {
+    "logLevel": "info",
+    "logFile": "data/proxy.log"
+  }
+}
